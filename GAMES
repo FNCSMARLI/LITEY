@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Super Jeu de Snake</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px #00fff0;
+        }
+
+        #score-board {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00fff0;
+        }
+
+        canvas {
+            background-color: #162447;
+            border: 4px solid #00fff0;
+            box-shadow: 0 0 20px rgba(0, 255, 240, 0.5);
+            border-radius: 10px;
+        }
+
+        .controls {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #8c92ac;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>SNAKE GAME</h1>
+    <div id="score-board">Score : <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="controls">Utilise les <b>Flèches du clavier</b> pour diriger le serpent.</div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreDisplay = document.getElementById("score");
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        // Position de départ du serpent
+        let snake = [
+            {x: 10, y: 10},
+        ];
+        
+        // Position de la pomme
+        let apple = {x: 5, y: 5};
+
+        // Vitesse et direction (immobile au début)
+        let dx = 0;
+        let dy = 0;
+
+        let score = 0;
+        let gameSpeed = 100; // Vitesse en millisecondes (plus c'est bas, plus c'est rapide)
+
+        // Boucle principale du jeu
+        function mainGame() {
+            if (hasGameEnded()) {
+                alert("Game Over ! Ton score est de " + score + ". Clique sur OK pour recommencer.");
+                resetGame();
+            }
+
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawApple();
+                moveSnake();
+                drawSnake();
+                mainGame(); // Relance la boucle
+            }, gameSpeed);
+        }
+
+        // Efface l'écran à chaque image
+        function clearCanvas() {
+            ctx.fillStyle = "#162447";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Dessine le serpent
+        function drawSnake() {
+            snake.forEach((part, index) => {
+                // La tête est d'une couleur différente des anneaux du corps
+                ctx.fillStyle = index === 0 ? "#00fff0" : "#00bbf0";
+                ctx.strokeStyle = "#162447";
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+                ctx.strokeRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        // Fait avancer le serpent
+        function moveSnake() {
+            // Ne bouge pas si aucune touche n'a été pressée
+            if (dx === 0 && dy === 0) return;
+
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head); // Ajoute la nouvelle tête devant
+
+            // Vérifie si le serpent mange la pomme
+            if (snake[0].x === apple.x && snake[0].y === apple.y) {
+                score += 10;
+                scoreDisplay.innerText = score;
+                generateApple();
+            } else {
+                snake.pop(); // Retire le dernier morceau si on n'a pas mangé de pomme
+            }
+        }
+
+        // Dessine la pomme
+        function drawApple() {
+            ctx.fillStyle = "#ff007f";
+            ctx.fillRect(apple.x * gridSize, apple.y * gridSize, gridSize - 2, gridSize - 2);
+        }
+
+        // Génère une pomme à un endroit aléatoire
+        function generateApple() {
+            apple.x = Math.floor(Math.random() * tileCount);
+            apple.y = Math.floor(Math.random() * tileCount);
+            
+            // Évite que la pomme apparaisse sur le serpent
+            snake.forEach(part => {
+                if (part.x === apple.x && part.y === apple.y) {
+                    generateApple();
+                }
+            });
+        }
+
+        // Gère les collisions (murs et soi-même)
+        function hasGameEnded() {
+            // Collision avec le corps
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+            // Collision avec les murs
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x >= tileCount;
+            const hitToptWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y >= tileCount;
+
+            return hitLeftWall || hitRightWall || hitToptWall || hitBottomWall;
+        }
+
+        // Remet le jeu à zéro après un Game Over
+        function resetGame() {
+            snake = [{x: 10, y: 10}];
+            dx = 0;
+            dy = 0;
+            score = 0;
+            scoreDisplay.innerText = score;
+            generateApple();
+        }
+
+        // Écoute les touches du clavier
+        window.addEventListener("keydown", changeDirection);
+
+        function changeDirection(event) {
+            const keyPressed = event.keyCode;
+            const LEFT = 37;
+            const UP = 38;
+            const RIGHT = 39;
+            const DOWN = 40;
+
+            const goingUp = dy === -1;
+            const goingDown = dy === 1;
+            const goingRight = dx === 1;
+            const goingLeft = dx === -1;
+
+            if (keyPressed === LEFT && !goingRight) { dx = -1; dy = 0; }
+            if (keyPressed === UP && !goingDown) { dx = 0; dy = -1; }
+            if (keyPressed === RIGHT && !goingLeft) { dx = 1; dy = 0; }
+            if (keyPressed === DOWN && !goingUp) { dx = 0; dy = 1; }
+        }
+
+        // Lance le jeu au chargement de la page
+        generateApple();
+        mainGame();
+    </script>
+</body>
+</html>
